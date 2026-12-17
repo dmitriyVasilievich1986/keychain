@@ -33,3 +33,21 @@ FROM nginx:stable-alpine AS production
 
 COPY ./nginx/config/nginx.conf /etc/nginx/nginx.conf
 COPY --from=frontend /opt/app/static /usr/share/nginx/html/static
+
+# Image of the keychain-frontend Cloud Run service (build with --target cloud-run).
+# Listens on :8080 without TLS and proxies /keychain/ to the backend whose host
+# comes from BACKEND_HOST at container start (see nginx/config/cloud-run/).
+FROM nginx:stable-alpine AS cloud-run
+
+# Render /etc/nginx/templates/nginx.conf.template to /etc/nginx/nginx.conf and
+# substitute only BACKEND_* variables, leaving nginx's own $variables intact.
+ENV NGINX_ENVSUBST_OUTPUT_DIR=/etc/nginx \
+    NGINX_ENVSUBST_FILTER=^BACKEND_
+
+RUN apk add --no-cache ca-certificates
+
+COPY ./nginx/config/cloud-run/nginx.conf.template /etc/nginx/templates/nginx.conf.template
+COPY ./nginx/config/cloud-run/backend_proxy.conf /etc/nginx/backend_proxy.conf
+COPY --from=frontend /opt/app/static /usr/share/nginx/html/static
+
+EXPOSE 8080
