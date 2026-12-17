@@ -145,7 +145,7 @@ docker compose -f docker-compose-development.yaml --profile frontend up -d --bui
 **Production-style** (no source mounts; the `nginx` image builds and bundles the frontend; the backend image `ghcr.io/dmitriyvasilievich1986/keychain-backend:latest` is pulled from GitHub Container Registry):
 
 ```bash
-docker build -f nginx/Dockerfile -t keychain-nginx:latest .
+docker build -f nginx/Dockerfile --target production -t keychain-nginx:latest .
 docker compose -f docker-compose.yaml pull backend
 docker compose -f docker-compose.yaml up -d
 ```
