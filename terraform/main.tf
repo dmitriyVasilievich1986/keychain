@@ -9,6 +9,9 @@ locals {
     CRYPTOGRAPHY__SECRET_KEY = "keychain-cryptography-secret-key${var.env}"
     AUTH__JWT_SECRET_KEY     = "keychain-jwt-secret-key${var.env}"
   }
+
+  backend_image_name  = "keychain-backend"
+  frontend_image_name = "keychain-frontend"
 }
 
 module "artifact_registry" {
@@ -17,8 +20,8 @@ module "artifact_registry" {
   project_id                    = var.project_id
   location                      = var.region
   repository_id                 = var.backend_repository_id
-  description                   = "Docker images for the Keychain backend."
-  image_name                    = "keychain-backend"
+  description                   = "Docker images for the Keychain backend and frontend."
+  image_names                   = [local.backend_image_name, local.frontend_image_name]
   keep_recent_versions          = var.keep_recent_versions
   untagged_image_retention_days = var.untagged_image_retention_days
 }
@@ -51,14 +54,32 @@ module "secrets" {
   secret_ids = values(local.backend_secrets)
 }
 
-module "cloud_run" {
+module "network" {
+  source = "./modules/network"
+
+  project_id = var.project_id
+  region     = var.region
+  env        = var.env
+}
+
+moved {
+  from = module.cloud_run
+  to   = module.cloud_run_backend
+}
+
+module "cloud_run_backend" {
   source = "./modules/cloud_run"
 
-  project_id        = var.project_id
-  location          = var.region
-  env               = var.env
-  service_name      = "keychain-backend"
-  image             = "${module.artifact_registry.image}:${var.backend_image_tag}"
+  project_id   = var.project_id
+  location     = var.region
+  env          = var.env
+  service_name = local.backend_image_name
+  image        = "${module.artifact_registry.images[local.backend_image_name]}:${var.backend_image_tag}"
+
+  # Reachable only from the project's VPC, i.e. through the frontend's proxy
+  # and its rate limits. Requests from the internet get a 404 from Google's
+  # edge and are not billed to the service.
+  ingress           = "INGRESS_TRAFFIC_INTERNAL_ONLY"
   health_check_path = "/keychain/health"
   min_instances     = var.backend_min_instances
   max_instances     = var.backend_max_instances
@@ -79,4 +100,37 @@ module "cloud_run" {
 
   # Read and write Firestore documents.
   project_roles = ["roles/datastore.user"]
+}
+
+module "cloud_run_frontend" {
+  source = "./modules/cloud_run"
+
+  project_id        = var.project_id
+  location          = var.region
+  env               = var.env
+  service_name      = local.frontend_image_name
+  image             = "${module.artifact_registry.images[local.frontend_image_name]}:${var.frontend_image_tag}"
+  container_port    = 8080
+  health_check_path = "/healthz"
+  memory            = "256Mi"
+  min_instances     = var.frontend_min_instances
+  max_instances     = var.frontend_max_instances
+
+  # nginx serves static files cheaply; max_instances * concurrency caps the
+  # throughput (and so the bill) under a flood. Excess requests get a 429.
+  max_request_concurrency = 250
+  request_timeout         = "15s"
+
+  # nginx proxies /keychain/ to this host (nginx/config/cloud-run/).
+  env_vars = {
+    BACKEND_HOST = trimprefix(module.cloud_run_backend.url, "https://")
+  }
+
+  # All outbound traffic goes through the VPC, so calls to the backend's
+  # *.run.app URL count as internal and pass its internal-only ingress.
+  vpc_egress = {
+    network    = module.network.network_id
+    subnetwork = module.network.subnetwork_id
+    egress     = "ALL_TRAFFIC"
+  }
 }

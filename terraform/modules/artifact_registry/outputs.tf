@@ -5,10 +5,10 @@ output "repository_id" {
 
 output "repository_url" {
   description = "Registry path to push to and pull from, without the image name."
-  value       = "${google_artifact_registry_repository.this.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.this.repository_id}"
+  value       = local.repository_url
 }
 
-output "image" {
-  description = "Full image name (append :<tag>)."
-  value       = "${google_artifact_registry_repository.this.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.this.repository_id}/${var.image_name}"
+output "images" {
+  description = "Full image names (append :<tag>), keyed by image name."
+  value       = { for name in var.image_names : name => "${local.repository_url}/${name}" }
 }

@@ -88,3 +88,36 @@ variable "iam_propagation_delay" {
   type        = string
   default     = "90s"
 }
+
+variable "ingress" {
+  description = "Who may reach the service: INGRESS_TRAFFIC_ALL, INGRESS_TRAFFIC_INTERNAL_ONLY (same-project VPC traffic only) or INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER."
+  type        = string
+  default     = "INGRESS_TRAFFIC_ALL"
+
+  validation {
+    condition     = contains(["INGRESS_TRAFFIC_ALL", "INGRESS_TRAFFIC_INTERNAL_ONLY", "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"], var.ingress)
+    error_message = "ingress must be INGRESS_TRAFFIC_ALL, INGRESS_TRAFFIC_INTERNAL_ONLY or INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER."
+  }
+}
+
+variable "max_request_concurrency" {
+  description = "Maximum concurrent requests one instance handles. With max_instances it caps the service's total throughput."
+  type        = number
+  default     = 80
+}
+
+variable "request_timeout" {
+  description = "Maximum time a request may take, e.g. \"30s\"."
+  type        = string
+  default     = "30s"
+}
+
+variable "vpc_egress" {
+  description = "Direct VPC egress: route outbound traffic through this network/subnetwork. egress is ALL_TRAFFIC or PRIVATE_RANGES_ONLY. null for no VPC access."
+  type = object({
+    network    = string
+    subnetwork = string
+    egress     = string
+  })
+  default = null
+}

@@ -1,8 +1,11 @@
 name: build-docker
 
-# Reusable stage: builds the backend Docker image for linux/amd64 and
-# linux/arm64, and optionally pushes it to GitHub Container Registry and,
-# when the GCP_* repository variables are set, to Google Artifact Registry.
+# Reusable stage: builds the Docker images for linux/amd64 and linux/arm64,
+# and optionally pushes them to GitHub Container Registry and, when the GCP_*
+# repository variables are set, to Google Artifact Registry:
+#   - keychain-backend  (./Dockerfile)
+#   - keychain-frontend (./nginx/Dockerfile, target cloud-run): the Cloud Run
+#     frontend, nginx serving the bundle and proxying /keychain/ to the backend
 # Called from tag_docker_push.yml twice: once to check the build before the
 # version is tagged, and once with `push: true` to publish it.
 
@@ -29,8 +32,20 @@ on:
 
 jobs:
   build-docker:
-    name: ${{ inputs.push && 'Build and push backend image' || 'Build backend image' }}
+    name: ${{ inputs.push && format('Build and push {0} image', matrix.name) || format('Build {0} image', matrix.name) }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            file: ./Dockerfile
+            target: ""
+            gcp_var: GCP_BACKEND_IMAGE
+          - name: frontend
+            file: ./nginx/Dockerfile
+            target: cloud-run
+            gcp_var: GCP_FRONTEND_IMAGE
     steps:
       - uses: actions/checkout@v5
         with:
@@ -49,16 +64,18 @@ jobs:
       # The image is tagged with its version and with "latest". A pre-release
       # version (one with a "-suffix", e.g. 1.2.0-rc1) does not move "latest".
       # Artifact Registry gets the same tags when the repository variable
-      # GCP_BACKEND_IMAGE is set (terraform output backend_image).
+      # GCP_BACKEND_IMAGE / GCP_FRONTEND_IMAGE is set (terraform output
+      # backend_image / frontend_image).
       - name: Compute image tags
         id: image
         env:
           OWNER: ${{ github.repository_owner }}
           VERSION: ${{ inputs.version }}
-          GCP_IMAGE: ${{ inputs.push && vars.GCP_BACKEND_IMAGE || '' }}
+          NAME: ${{ matrix.name }}
+          GCP_IMAGE: ${{ inputs.push && vars[matrix.gcp_var] || '' }}
         run: |
           owner="$(echo "${OWNER}" | tr '[:upper:]' '[:lower:]')"
-          images=("ghcr.io/${owner}/keychain-backend")
+          images=("ghcr.io/${owner}/keychain-${NAME}")
           if [[ -n "${GCP_IMAGE}" ]]; then
             images+=("${GCP_IMAGE}")
             echo "gcp_registry=${GCP_IMAGE%%/*}" >> "$GITHUB_OUTPUT"
@@ -108,21 +125,23 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.gcp-auth.outputs.access_token }}
 
-      # The backend Dockerfile lives at the repository root and copies
-      # ./backend, ./scripts and ./.git, so the context is the repository root.
+      # Both Dockerfiles copy paths from across the repository (./backend or
+      # ./frontend and ./nginx, plus ./scripts and ./.git), so the context is
+      # the repository root.
       # One tag serves both Intel/AMD hosts and ARM hosts (e.g. Apple Silicon).
       - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: .
-          file: ./Dockerfile
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
           platforms: linux/amd64,linux/arm64
           push: ${{ inputs.push }}
           tags: ${{ steps.image.outputs.tags }}
-          cache-from: type=gha,scope=backend
+          cache-from: type=gha,scope=${{ matrix.name }}
           # GitHub may hand this job a read-only cache token, so a failed cache
           # upload must not fail the build itself.
-          cache-to: type=gha,mode=max,scope=backend,ignore-error=true
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }},ignore-error=true
 
       - name: Summary
         if: inputs.push

@@ -66,3 +66,21 @@ variable "backend_max_instances" {
   type        = number
   default     = 1
 }
+
+variable "frontend_image_tag" {
+  description = "Tag of the keychain-frontend image Cloud Run deploys."
+  type        = string
+  default     = "latest"
+}
+
+variable "frontend_min_instances" {
+  description = "Minimum Cloud Run instances of the frontend. 0 scales to zero when idle."
+  type        = number
+  default     = 0
+}
+
+variable "frontend_max_instances" {
+  description = "Maximum Cloud Run instances of the frontend. Caps cost under a flood; nginx rate limits are per instance."
+  type        = number
+  default     = 1
+}

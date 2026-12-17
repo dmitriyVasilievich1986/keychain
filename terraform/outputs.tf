@@ -4,8 +4,13 @@ output "backend_repository_url" {
 }
 
 output "backend_image" {
-  description = "Full keychain-backend image name (append :<tag>)."
-  value       = module.artifact_registry.image
+  description = "Full keychain-backend image name (append :<tag>); GitHub repository variable GCP_BACKEND_IMAGE."
+  value       = module.artifact_registry.images["keychain-backend"]
+}
+
+output "frontend_image" {
+  description = "Full keychain-frontend image name (append :<tag>); GitHub repository variable GCP_FRONTEND_IMAGE."
+  value       = module.artifact_registry.images["keychain-frontend"]
 }
 
 output "firestore_database_name" {
@@ -29,8 +34,13 @@ output "github_service_account" {
 }
 
 output "backend_url" {
-  description = "Public HTTPS URL of the backend Cloud Run service (API under /keychain)."
-  value       = module.cloud_run.url
+  description = "URL of the backend Cloud Run service. Internal-only: from the internet it returns 404; use frontend_url."
+  value       = module.cloud_run_backend.url
+}
+
+output "frontend_url" {
+  description = "Public HTTPS URL of the app: the frontend, with the API proxied under /keychain."
+  value       = module.cloud_run_frontend.url
 }
 
 output "backend_secret_ids" {
