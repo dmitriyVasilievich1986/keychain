@@ -14,3 +14,6 @@ env = ""
 # backend_min_instances         = 0
 # backend_max_instances         = 1
 # firestore_database_name       = "(default)"   # use e.g. "keychain" together with a non-empty env
+# frontend_image_tag            = "latest"
+# frontend_min_instances        = 0
+# frontend_max_instances        = 1

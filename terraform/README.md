@@ -2,13 +2,17 @@
 
 Infrastructure for running Keychain on Google Cloud. For now it contains:
 
-- **Artifact Registry** — a Docker repository that stores the `keychain-backend` image,
-  with cleanup policies (keep the 10 most recent versions, delete untagged images after 7 days).
+- **Artifact Registry** — a Docker repository that stores the `keychain-backend` and
+  `keychain-frontend` images, with cleanup policies (keep the 10 most recent versions, delete untagged images after 7 days).
 - **Firestore** — the project's `(default)` database (Native mode, delete protection and
   point-in-time recovery on), which is the one eligible for Firestore's free tier. For
   extra environments set `firestore_database_name` (e.g. `keychain`) and `env` (e.g. `-dev`)
   to get a named database such as `keychain-dev`. The `password` and `users` collections are created by
   the backend on its first write; Terraform cannot create empty collections.
+- **Cloud Run** — `keychain-frontend` (public; nginx serving the bundle and proxying
+  `/keychain/` to the backend) and `keychain-backend` (internal-only ingress).
+- **Network** — a VPC + subnet with Private Google Access, used by the frontend's
+  Direct VPC egress to reach the internal-only backend.
 
 ## Layout
 
@@ -21,7 +25,8 @@ terraform/
     ├── firestore/                      # Firestore database (password + users collections)
     ├── github_actions/                 # Workload Identity Federation for GitHub Actions
     ├── secrets/                        # Secret Manager secrets (values added outside Terraform)
-    └── cloud_run/                      # Cloud Run service + runtime service account
+    ├── cloud_run/                      # Cloud Run service + runtime service account (used twice)
+    └── network/                        # VPC + subnet for Direct VPC egress
 ```
 
 Each piece of infrastructure lives in its own module under `modules/`; the root
@@ -72,14 +77,16 @@ variables (Settings -> Secrets and variables -> Actions -> Variables):
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | `terraform output -raw github_workload_identity_provider` |
 | `GCP_SERVICE_ACCOUNT` | `terraform output -raw github_service_account` |
 | `GCP_BACKEND_IMAGE` | `terraform output -raw backend_image` |
+| `GCP_FRONTEND_IMAGE` | `terraform output -raw frontend_image` |
 
 The `push-images` stage of `tag_docker_push.yml` then pushes every release to
-Artifact Registry as well as ghcr.io. Leave `GCP_BACKEND_IMAGE` unset to skip it.
+Artifact Registry as well as ghcr.io. Leave a `GCP_*_IMAGE` variable unset to skip
+that image.
 
 ## Cloud Run (backend)
 
 The `cloud_run` module runs `keychain-backend:<backend_image_tag>` (default `latest`)
-from Artifact Registry as a public Cloud Run service with its own runtime service
+from Artifact Registry as a Cloud Run service with its own runtime service
 account (Firestore read/write, access to the backend secrets). Settings from
 `backend/configurations/production.yaml` are overridden with environment variables;
 `CRYPTOGRAPHY__SECRET_KEY` and `AUTH__JWT_SECRET_KEY` come from Secret Manager.
@@ -106,3 +113,38 @@ Cloud Run resolves `latest` to an image digest at deploy time; pushing a new
 ```bash
 gcloud run deploy keychain-backend --region <region> --image <backend_image>:latest
 ```
+
+The backend's ingress is **internal-only**: `backend_url` returns 404 from the
+internet. The only way in is the frontend.
+
+## Cloud Run (frontend)
+
+`keychain-frontend:<frontend_image_tag>` is built from `nginx/Dockerfile`
+(`--target cloud-run`). nginx serves the bundle and proxies `/keychain/` to the
+backend, so the browser only talks to `frontend_url` and the bundle contains no
+backend URL. The backend host is passed at deploy time in the `BACKEND_HOST`
+environment variable and rendered into the nginx config when the container
+starts (`nginx/config/cloud-run/`); the same image works for every environment.
+
+The service uses Direct VPC egress with `ALL_TRAFFIC` through the `network`
+module's subnet (Private Google Access on), so its calls to the backend's
+`*.run.app` URL count as internal. It has no other internet egress.
+
+```bash
+terraform output frontend_url
+gcloud run deploy keychain-frontend --region <region> --image <frontend_image>:latest
+```
+
+## Cost protection
+
+There is no load balancer, Cloud Armor or CDN in front (they cost a fixed
+monthly fee). Instead the bill is bounded by:
+
+1. **Hard caps** — both services run with `max_instances = 1` (by default) and
+   CPU billed only while handling requests. The frontend takes at most 250
+   concurrent requests; excess requests get a 429.
+2. **Rate limits in nginx**, per client IP (`nginx/config/cloud-run/nginx.conf.template`):
+   30 r/s for static files, 10 r/s for the API, 5 r/min for login. The limits are
+   kept in each instance's memory.
+3. **Internal-only backend** — nobody can skip the frontend's limits and call the
+   backend (and Firestore) directly.

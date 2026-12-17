@@ -1,3 +1,7 @@
+locals {
+  repository_url = "${var.location}-docker.pkg.dev/${var.project_id}/${var.repository_id}"
+}
+
 resource "google_project_service" "artifact_registry" {
   project = var.project_id
   service = "artifactregistry.googleapis.com"
@@ -7,7 +11,7 @@ resource "google_project_service" "artifact_registry" {
 }
 
 # Docker repository.
-# Image path: <location>-docker.pkg.dev/<project_id>/<repository_id>/<image_name>:<tag>
+# Image path: <location>-docker.pkg.dev/<project_id>/<repository_id>/<image name>:<tag>
 resource "google_artifact_registry_repository" "this" {
   project       = var.project_id
   repository_id = var.repository_id
@@ -35,7 +39,7 @@ resource "google_artifact_registry_repository" "this" {
     id     = "keep-recent-versions"
     action = "KEEP"
     most_recent_versions {
-      package_name_prefixes = [var.image_name]
+      package_name_prefixes = var.image_names
       keep_count            = var.keep_recent_versions
     }
   }

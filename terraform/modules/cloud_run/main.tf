@@ -57,17 +57,32 @@ resource "google_cloud_run_v2_service" "this" {
   project  = var.project_id
   name     = local.name
   location = var.location
-  ingress  = "INGRESS_TRAFFIC_ALL"
+  ingress  = var.ingress
 
   # Stateless service: allow `terraform destroy` / replacement.
   deletion_protection = false
 
   template {
-    service_account = google_service_account.runtime.email
+    service_account                  = google_service_account.runtime.email
+    max_instance_request_concurrency = var.max_request_concurrency
+    timeout                          = var.request_timeout
 
     scaling {
       min_instance_count = var.min_instances
       max_instance_count = var.max_instances
+    }
+
+    # Direct VPC egress: outbound traffic leaves through a subnet of the VPC
+    # (no Serverless VPC Access connector, no fixed cost).
+    dynamic "vpc_access" {
+      for_each = var.vpc_egress == null ? [] : [var.vpc_egress]
+      content {
+        egress = vpc_access.value.egress
+        network_interfaces {
+          network    = vpc_access.value.network
+          subnetwork = vpc_access.value.subnetwork
+        }
+      }
     }
 
     containers {

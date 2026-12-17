@@ -19,9 +19,9 @@ variable "description" {
   default     = ""
 }
 
-variable "image_name" {
-  description = "Image (package) name whose recent versions the cleanup policy keeps."
-  type        = string
+variable "image_names" {
+  description = "Image (package) names stored in the repository; the cleanup policy keeps the recent versions of each."
+  type        = list(string)
 }
 
 variable "keep_recent_versions" {
