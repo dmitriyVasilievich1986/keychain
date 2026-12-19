@@ -21,7 +21,7 @@ import type { User } from '@store/user';
  * Dark sidebar of the vault page.
  *
  * Lists the user's items, filtered by the search box, with the selected one highlighted. Each item
- * links to `/vault/:id`. "New item" opens the existing create page until the new design has one.
+ * links to `/vault/:id`. "New item" opens the new item form at `/vault/new`.
  * The signed-in user is shown at the bottom.
  *
  * @param props - Component props.
@@ -60,7 +60,7 @@ export function VaultSidebar(props: {
           <h2 className="m-0 pl-1.5 text-[17px] leading-6 font-semibold text-on-night">My vault</h2>
           <button
             type="button"
-            onClick={() => navigate('/password/create')}
+            onClick={() => navigate('/vault/new')}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] border-0 bg-lilac px-3 py-[11px] font-sans text-sm leading-5 font-semibold text-on-lilac hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lilac"
           >
             <img src={plusIcon} alt="" width={18} height={18} />

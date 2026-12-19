@@ -1,6 +1,6 @@
 /**
  * Tests for the Vault page: loading items and the user, the sidebar list and search, the
- * selected item's fields with show/hide and copy, and the edit screen.
+ * selected item's fields with show/hide and copy, the edit screen, and the new item form.
  */
 
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -14,16 +14,19 @@ import { useUserStore } from '@store/user';
 
 import { Vault } from './Vault';
 
-const { getPassword, getPasswords, getUser, navigate, patchPassword } = vi.hoisted(() => ({
-  getPassword: vi.fn(),
-  getPasswords: vi.fn(),
-  patchPassword: vi.fn(),
-  getUser: vi.fn(),
-  navigate: vi.fn(),
-}));
+const { getPassword, getPasswords, getUser, navigate, patchPassword, postPassword } = vi.hoisted(
+  () => ({
+    getPassword: vi.fn(),
+    postPassword: vi.fn(),
+    getPasswords: vi.fn(),
+    patchPassword: vi.fn(),
+    getUser: vi.fn(),
+    navigate: vi.fn(),
+  })
+);
 
 vi.mock('@utils/apiClient/password', () => ({
-  usePasswordAPIClient: () => ({ getPassword, getPasswords, patchPassword }),
+  usePasswordAPIClient: () => ({ getPassword, getPasswords, patchPassword, postPassword }),
 }));
 
 vi.mock('@utils/apiClient/user', () => ({
@@ -86,6 +89,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/vault" element={<Vault />} />
+        <Route path="/vault/new" element={<Vault mode="create" />} />
         <Route path="/vault/:passwordId" element={<Vault />} />
         <Route path="/vault/:passwordId/edit" element={<Vault mode="edit" />} />
       </Routes>
@@ -105,6 +109,7 @@ describe('Vault', () => {
     getPasswords.mockReset().mockResolvedValue({ data: items, metadata: {} });
     getPassword.mockReset().mockResolvedValue(vpn);
     patchPassword.mockReset();
+    postPassword.mockReset();
     getUser.mockReset().mockResolvedValue({ id: 'u-1', name: 'macys', createdAt: T });
     navigate.mockReset();
   });
@@ -225,7 +230,7 @@ describe('Vault', () => {
     expect(await within(getRow('Email')).findByText('Copy failed')).toBeInTheDocument();
   });
 
-  it('opens the edit screen and the existing page for creating items', async () => {
+  it('opens the edit screen and the new item form', async () => {
     const user = userEvent.setup();
     renderAt('/vault/vpn');
     await screen.findByRole('heading', { name: 'VPN credentials' });
@@ -234,7 +239,7 @@ describe('Vault', () => {
     expect(navigate).toHaveBeenCalledWith('/vault/vpn/edit');
 
     await user.click(screen.getByRole('button', { name: 'New item' }));
-    expect(navigate).toHaveBeenCalledWith('/password/create');
+    expect(navigate).toHaveBeenCalledWith('/vault/new');
   });
 
   it('shows an error when the item fails to load', async () => {
@@ -367,6 +372,109 @@ describe('Vault', () => {
 
       expect(navigate).toHaveBeenCalledWith('/vault/vpn');
       expect(patchPassword).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('new item form', () => {
+    async function renderForm() {
+      renderAt('/vault/new');
+      await screen.findByRole('heading', { name: 'New Item' });
+    }
+
+    it('shows the form with one empty field and New Item in the breadcrumb', async () => {
+      await renderForm();
+
+      const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+      expect(within(breadcrumb).getByText('New Item')).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByLabelText('Item name')).toHaveValue('');
+      expect(screen.getByLabelText('Field name')).toHaveValue('');
+      expect(screen.getByLabelText('Value')).toHaveValue('');
+      expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+      expect(screen.queryByText('Values hidden')).not.toBeInTheDocument();
+      expect(getPassword).not.toHaveBeenCalled();
+    });
+
+    it('creates the item with its filled-in fields and opens it', async () => {
+      const user = userEvent.setup();
+      const created: Password = { ...vpn, id: 'new-id', name: 'Work VPN', fields: [] };
+      postPassword.mockResolvedValue(created);
+      await renderForm();
+
+      await user.type(screen.getByLabelText('Item name'), '  Work VPN ');
+      await user.type(screen.getByLabelText('Field name'), 'Password');
+      await user.type(screen.getByLabelText('Value'), 's3cret');
+      await user.click(screen.getByRole('button', { name: 'Add field' }));
+      expect(screen.getByLabelText('Field name 2')).toHaveFocus();
+      await user.click(screen.getByRole('button', { name: 'Add field' }));
+      await user.type(screen.getByLabelText('Field name 3'), 'Email');
+      await user.type(screen.getByLabelText('Value 3'), 'me@example.com');
+      await user.click(screen.getByRole('button', { name: 'Save item' }));
+
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith('/vault/new-id'));
+      const [request] = postPassword.mock.calls[0];
+      expect(request.name).toBe('Work VPN');
+      expect(request.imageUrl).toBeNull();
+      expect(
+        request.fields.map((field: { name: string; values: { value: string }[] }) => [
+          field.name,
+          field.values.map((value) => value.value),
+        ])
+      ).toEqual([
+        ['Password', ['s3cret']],
+        ['Email', ['me@example.com']],
+      ]);
+      expect(usePasswordsStore.getState().currentPassword).toBe(created);
+      expect(usePasswordsStore.getState().passwords.at(-1)).toBe(created);
+    });
+
+    it('requires an item name and both parts of a started field', async () => {
+      const user = userEvent.setup();
+      await renderForm();
+
+      await user.type(screen.getByLabelText('Field name'), 'PIN');
+      await user.click(screen.getByRole('button', { name: 'Save item' }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Give the item a name');
+      expect(screen.getByLabelText('Item name')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('Field name')).not.toHaveAttribute('aria-invalid');
+      expect(screen.getByLabelText('Value')).toHaveAttribute('aria-invalid', 'true');
+      expect(postPassword).not.toHaveBeenCalled();
+    });
+
+    it('removes an added field', async () => {
+      const user = userEvent.setup();
+      await renderForm();
+
+      await user.click(screen.getByRole('button', { name: 'Add field' }));
+      await user.click(screen.getByRole('button', { name: 'Remove field 2' }));
+
+      expect(screen.queryByLabelText('Field name 2')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).not.toBeInTheDocument();
+    });
+
+    it('keeps the form and shows an error when saving fails', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      postPassword.mockRejectedValue(new Error('boom'));
+      await renderForm();
+
+      await user.type(screen.getByLabelText('Item name'), 'Work VPN');
+      await user.keyboard('{Enter}');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save this item.");
+      expect(screen.getByLabelText('Item name')).toHaveValue('Work VPN');
+      expect(screen.getByRole('button', { name: 'Save item' })).toBeEnabled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('returns to the vault on cancel', async () => {
+      const user = userEvent.setup();
+      await renderForm();
+
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(navigate).toHaveBeenCalledWith('/vault');
+      expect(postPassword).not.toHaveBeenCalled();
     });
   });
 });

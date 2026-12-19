@@ -97,6 +97,14 @@ function App() {
             }
           />
           <Route
+            path="/vault/new"
+            element={
+              <ProtectedRoute>
+                <Vault mode="create" />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/vault/:passwordId"
             element={
               <ProtectedRoute>

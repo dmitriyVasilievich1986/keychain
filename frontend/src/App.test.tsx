@@ -21,7 +21,7 @@ vi.mock('@pages/createPassword', () => ({
 vi.mock('@pages/profile', () => ({ Profile: () => <div>profile page</div> }));
 vi.mock('@pages/vault', () => ({
   Vault: (props: { mode?: string }) => (
-    <div>{props.mode === 'edit' ? 'vault edit page' : 'vault page'}</div>
+    <div>{props.mode ? `vault ${props.mode} page` : 'vault page'}</div>
   ),
 }));
 
@@ -46,14 +46,17 @@ describe('App', () => {
     expect(screen.queryByText('navbar')).not.toBeInTheDocument();
   });
 
-  it.each(['/vault', '/vault/7', '/vault/7/edit'])('hides the navbar on %s', async (path) => {
-    Cookies.set('accessToken', 'token-123');
+  it.each(['/vault', '/vault/new', '/vault/7', '/vault/7/edit'])(
+    'hides the navbar on %s',
+    async (path) => {
+      Cookies.set('accessToken', 'token-123');
 
-    renderAt(path);
+      renderAt(path);
 
-    expect(await screen.findByText(/^vault/)).toBeInTheDocument();
-    expect(screen.queryByText('navbar')).not.toBeInTheDocument();
-  });
+      expect(await screen.findByText(/^vault/)).toBeInTheDocument();
+      expect(screen.queryByText('navbar')).not.toBeInTheDocument();
+    }
+  );
 
   it('renders the navbar on other pages', async () => {
     Cookies.set('accessToken', 'token-123');
@@ -72,6 +75,7 @@ describe('App', () => {
       ['/password/create', 'create password page'],
       ['/profile', 'profile page'],
       ['/vault', 'vault page'],
+      ['/vault/new', 'vault create page'],
       ['/vault/7', 'vault page'],
       ['/vault/7/edit', 'vault edit page'],
       ['/does-not-exist', 'password page'],
@@ -91,6 +95,7 @@ describe('App', () => {
       '/password/create',
       '/profile',
       '/vault',
+      '/vault/new',
       '/vault/7',
       '/vault/7/edit',
     ])('redirects %s to the login page', async (path) => {

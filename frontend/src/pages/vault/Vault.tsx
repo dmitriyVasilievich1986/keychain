@@ -17,22 +17,26 @@ import { useUserAPIClient } from '@utils/apiClient/user';
 
 import { VaultItem } from './VaultItem';
 import { VaultItemEditor } from './VaultItemEditor';
+import { VaultNewItem } from './VaultNewItem';
 import { VaultSidebar } from './VaultSidebar';
 
 /**
- * Vault page, built from the "Keychain · Vault" and "Keychain · Edit item" Figma designs.
+ * Vault page, built from the "Keychain · Vault", "Keychain · Edit item" and "Keychain · New Item"
+ * Figma designs.
  *
  * Loads the user's items (and the signed-in user, for the sidebar) on mount, and the full item for
  * the `:passwordId` route param when it changes. In `view` mode it shows the item's credentials; in
- * `edit` mode (`/vault/:passwordId/edit`) it shows the field editor. Values start hidden; the
+ * `edit` mode (`/vault/:passwordId/edit`) it shows the field editor; in `create` mode (`/vault/new`)
+ * it shows the form for a new item. Values start hidden; the
  * toolbar shows a "Values hidden" badge while none of the item's values are on screen. Switching
  * items or modes hides all values again.
  *
  * @param props - Component props.
- * @param props.mode - Whether to show the item (`view`, the default) or edit it (`edit`).
+ * @param props.mode - Whether to show the item (`view`, the default), edit it (`edit`) or add a
+ * new item (`create`).
  * @returns The vault page.
  */
-export function Vault(props: { mode?: 'view' | 'edit' }) {
+export function Vault(props: { mode?: 'view' | 'edit' | 'create' }) {
   const mode = props.mode ?? 'view';
   const { passwordId } = useParams();
   const { passwords, setPasswords, currentPassword, setCurrentPassword } = usePasswordsStore();
@@ -101,6 +105,14 @@ export function Vault(props: { mode?: 'view' | 'edit' }) {
           <nav aria-label="Breadcrumb" className="flex items-center gap-[9px]">
             <img src={vaultIcon} alt="" width={17} height={17} />
             <span className="text-[13px] leading-5 font-medium text-ink-muted">My vault</span>
+            {mode === 'create' && (
+              <>
+                <img src={chevronIcon} alt="" width={12} height={12} />
+                <span aria-current="page" className="text-[13px] leading-5 font-semibold text-ink">
+                  New Item
+                </span>
+              </>
+            )}
             {item && (
               <>
                 <img src={chevronIcon} alt="" width={12} height={12} />
@@ -119,7 +131,9 @@ export function Vault(props: { mode?: 'view' | 'edit' }) {
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto px-12 py-11">
-          {item && mode === 'edit' ? (
+          {mode === 'create' ? (
+            <VaultNewItem />
+          ) : item && mode === 'edit' ? (
             <VaultItemEditor
               key={`${item.id}-${item.updatedAt}`}
               password={item}

@@ -22,6 +22,7 @@
   --color-line: #e5e0ee; /* card borders */
   --color-line-strong: #9389a4; /* input borders */
   --color-field: #fbfafd; /* input background */
+  --color-field-border: #a197b1; /* form input borders (new item) */
   --color-danger: #c0264b;
 
   /* Accents on light surfaces */
