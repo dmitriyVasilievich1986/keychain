@@ -16,19 +16,24 @@ import { usePasswordAPIClient } from '@utils/apiClient/password';
 import { useUserAPIClient } from '@utils/apiClient/user';
 
 import { VaultItem } from './VaultItem';
+import { VaultItemEditor } from './VaultItemEditor';
 import { VaultSidebar } from './VaultSidebar';
 
 /**
- * Vault page, built from the "Keychain · Vault" Figma design.
+ * Vault page, built from the "Keychain · Vault" and "Keychain · Edit item" Figma designs.
  *
  * Loads the user's items (and the signed-in user, for the sidebar) on mount, and the full item for
- * the `:passwordId` route param when it changes. Values start hidden; the toolbar shows a
- * "Values hidden" badge while none of the item's values are on screen. Switching items hides all
- * values again.
+ * the `:passwordId` route param when it changes. In `view` mode it shows the item's credentials; in
+ * `edit` mode (`/vault/:passwordId/edit`) it shows the field editor. Values start hidden; the
+ * toolbar shows a "Values hidden" badge while none of the item's values are on screen. Switching
+ * items or modes hides all values again.
  *
+ * @param props - Component props.
+ * @param props.mode - Whether to show the item (`view`, the default) or edit it (`edit`).
  * @returns The vault page.
  */
-export function Vault() {
+export function Vault(props: { mode?: 'view' | 'edit' }) {
+  const mode = props.mode ?? 'view';
   const { passwordId } = useParams();
   const { passwords, setPasswords, currentPassword, setCurrentPassword } = usePasswordsStore();
   const { user, setUser } = useUserStore();
@@ -36,7 +41,7 @@ export function Vault() {
   const { getUser } = useUserAPIClient();
 
   const [loadError, setLoadError] = useState('');
-  const [visibleFields, setVisibleFields] = useState<ReadonlySet<number>>(new Set());
+  const [visibleFields, setVisibleFields] = useState<ReadonlySet<string>>(new Set());
 
   // Load the item list once; the store keeps it across pages.
   useEffect(() => {
@@ -54,9 +59,13 @@ export function Vault() {
       .catch((error) => console.error(error));
   }, [user]);
 
-  // Load the selected item when the route changes, hiding any values shown for the previous one.
+  // Hide all values when switching items or between viewing and editing.
   useEffect(() => {
     setVisibleFields(new Set());
+  }, [passwordId, mode]);
+
+  // Load the selected item when the route changes.
+  useEffect(() => {
     setLoadError('');
     if (!passwordId) {
       setCurrentPassword(null);
@@ -71,11 +80,12 @@ export function Vault() {
       });
   }, [passwordId]);
 
-  const handleFieldVisibilityChange = (position: number, visible: boolean) => {
+  const handleFieldVisibilityChange = (key: string, visible: boolean) => {
     setVisibleFields((current) => {
+      if (current.has(key) === visible) return current;
       const next = new Set(current);
-      if (visible) next.add(position);
-      else next.delete(position);
+      if (visible) next.add(key);
+      else next.delete(key);
       return next;
     });
   };
@@ -109,7 +119,14 @@ export function Vault() {
         </header>
 
         <main className="min-h-0 flex-1 overflow-y-auto px-12 py-11">
-          {item ? (
+          {item && mode === 'edit' ? (
+            <VaultItemEditor
+              key={`${item.id}-${item.updatedAt}`}
+              password={item}
+              visibleFields={visibleFields}
+              onFieldVisibilityChange={handleFieldVisibilityChange}
+            />
+          ) : item ? (
             <VaultItem
               key={item.id}
               password={item}

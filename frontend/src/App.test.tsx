@@ -19,7 +19,11 @@ vi.mock('@pages/createPassword', () => ({
   CreatePassword: () => <div>create password page</div>,
 }));
 vi.mock('@pages/profile', () => ({ Profile: () => <div>profile page</div> }));
-vi.mock('@pages/vault', () => ({ Vault: () => <div>vault page</div> }));
+vi.mock('@pages/vault', () => ({
+  Vault: (props: { mode?: string }) => (
+    <div>{props.mode === 'edit' ? 'vault edit page' : 'vault page'}</div>
+  ),
+}));
 
 function renderAt(path: string) {
   return render(
@@ -42,12 +46,12 @@ describe('App', () => {
     expect(screen.queryByText('navbar')).not.toBeInTheDocument();
   });
 
-  it.each(['/vault', '/vault/7'])('hides the navbar on %s', async (path) => {
+  it.each(['/vault', '/vault/7', '/vault/7/edit'])('hides the navbar on %s', async (path) => {
     Cookies.set('accessToken', 'token-123');
 
     renderAt(path);
 
-    expect(await screen.findByText('vault page')).toBeInTheDocument();
+    expect(await screen.findByText(/^vault/)).toBeInTheDocument();
     expect(screen.queryByText('navbar')).not.toBeInTheDocument();
   });
 
@@ -69,6 +73,7 @@ describe('App', () => {
       ['/profile', 'profile page'],
       ['/vault', 'vault page'],
       ['/vault/7', 'vault page'],
+      ['/vault/7/edit', 'vault edit page'],
       ['/does-not-exist', 'password page'],
     ])('renders %s as the %s', async (path, page) => {
       Cookies.set('accessToken', 'token-123');
@@ -80,14 +85,19 @@ describe('App', () => {
   });
 
   describe('without a session', () => {
-    it.each(['/password', '/password/7', '/password/create', '/profile', '/vault', '/vault/7'])(
-      'redirects %s to the login page',
-      async (path) => {
-        renderAt(path);
+    it.each([
+      '/password',
+      '/password/7',
+      '/password/create',
+      '/profile',
+      '/vault',
+      '/vault/7',
+      '/vault/7/edit',
+    ])('redirects %s to the login page', async (path) => {
+      renderAt(path);
 
-        expect(await screen.findByText('login page')).toBeInTheDocument();
-      }
-    );
+      expect(await screen.findByText('login page')).toBeInTheDocument();
+    });
 
     // Regression: ProtectedRoute used to clear the stores during render, which re-rendered it in
     // a loop until React aborted with "Maximum update depth exceeded".

@@ -1,6 +1,6 @@
 /**
- * Tests for the Vault page: loading items and the user, the sidebar list and search, and the
- * selected item's fields with show/hide and copy.
+ * Tests for the Vault page: loading items and the user, the sidebar list and search, the
+ * selected item's fields with show/hide and copy, and the edit screen.
  */
 
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -14,15 +14,16 @@ import { useUserStore } from '@store/user';
 
 import { Vault } from './Vault';
 
-const { getPassword, getPasswords, getUser, navigate } = vi.hoisted(() => ({
+const { getPassword, getPasswords, getUser, navigate, patchPassword } = vi.hoisted(() => ({
   getPassword: vi.fn(),
   getPasswords: vi.fn(),
+  patchPassword: vi.fn(),
   getUser: vi.fn(),
   navigate: vi.fn(),
 }));
 
 vi.mock('@utils/apiClient/password', () => ({
-  usePasswordAPIClient: () => ({ getPassword, getPasswords }),
+  usePasswordAPIClient: () => ({ getPassword, getPasswords, patchPassword }),
 }));
 
 vi.mock('@utils/apiClient/user', () => ({
@@ -86,6 +87,7 @@ function renderAt(path: string) {
       <Routes>
         <Route path="/vault" element={<Vault />} />
         <Route path="/vault/:passwordId" element={<Vault />} />
+        <Route path="/vault/:passwordId/edit" element={<Vault mode="edit" />} />
       </Routes>
     </MemoryRouter>
   );
@@ -102,6 +104,7 @@ describe('Vault', () => {
     Cookies.set('accessToken', 'token-123');
     getPasswords.mockReset().mockResolvedValue({ data: items, metadata: {} });
     getPassword.mockReset().mockResolvedValue(vpn);
+    patchPassword.mockReset();
     getUser.mockReset().mockResolvedValue({ id: 'u-1', name: 'macys', createdAt: T });
     navigate.mockReset();
   });
@@ -222,13 +225,13 @@ describe('Vault', () => {
     expect(await within(getRow('Email')).findByText('Copy failed')).toBeInTheDocument();
   });
 
-  it('opens the existing pages for editing and creating items', async () => {
+  it('opens the edit screen and the existing page for creating items', async () => {
     const user = userEvent.setup();
     renderAt('/vault/vpn');
     await screen.findByRole('heading', { name: 'VPN credentials' });
 
     await user.click(screen.getByRole('button', { name: 'Edit item' }));
-    expect(navigate).toHaveBeenCalledWith('/password/vpn');
+    expect(navigate).toHaveBeenCalledWith('/vault/vpn/edit');
 
     await user.click(screen.getByRole('button', { name: 'New item' }));
     expect(navigate).toHaveBeenCalledWith('/password/create');
@@ -242,5 +245,128 @@ describe('Vault', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load this item.");
     await waitFor(() => expect(screen.queryByText('Values hidden')).not.toBeInTheDocument());
+  });
+
+  describe('edit screen', () => {
+    function nameInputs() {
+      return screen.getAllByRole('textbox', { name: /^Field \d+ name$/ }) as HTMLInputElement[];
+    }
+
+    it('lists the active fields in position order with masked values', async () => {
+      renderAt('/vault/vpn/edit');
+
+      expect(await screen.findByRole('heading', { name: 'Manage fields' })).toBeInTheDocument();
+      expect(screen.getByText('Edit item')).toBeInTheDocument();
+      expect(nameInputs().map((input) => input.value)).toEqual(['Password', 'Email']);
+      const value = screen.getByLabelText('Field 1 value') as HTMLInputElement;
+      expect(value).toHaveAttribute('type', 'password');
+      expect(value.value).toBe('hunter2');
+      expect(screen.getByRole('button', { name: 'Move Password up' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Move Email down' })).toBeDisabled();
+      expect(screen.getByText('Values hidden')).toBeInTheDocument();
+    });
+
+    it('shows a value and hides the badge', async () => {
+      const user = userEvent.setup();
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.click(screen.getByRole('button', { name: 'Show Email' }));
+
+      expect(screen.getByLabelText('Field 2 value')).toHaveAttribute('type', 'text');
+      expect(screen.getByRole('button', { name: 'Hide Email' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(screen.queryByText('Values hidden')).not.toBeInTheDocument();
+    });
+
+    it('saves renames, moves, removals and new fields in one request', async () => {
+      const user = userEvent.setup();
+      const saved: Password = { ...vpn, updatedAt: '2026-02-01T00:00:00Z' };
+      patchPassword.mockResolvedValue(saved);
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.clear(screen.getByLabelText('Field 2 name'));
+      await user.type(screen.getByLabelText('Field 2 name'), 'Login');
+      await user.click(screen.getByRole('button', { name: 'Move Login up' }));
+      await user.click(screen.getByRole('button', { name: 'Remove Password' }));
+      await user.click(screen.getByRole('button', { name: 'Add field' }));
+      expect(screen.getByLabelText('Field 2 name')).toHaveFocus();
+      await user.keyboard('Token');
+      await user.type(screen.getByLabelText('Field 2 value'), 'abc');
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith('/vault/vpn'));
+      expect(patchPassword).toHaveBeenCalledTimes(1);
+      const [id, request] = patchPassword.mock.calls[0];
+      expect(id).toBe('vpn');
+      expect(
+        request.fields.map((field: { name: string; deletedAt: string | null }) => [
+          field.name,
+          field.deletedAt === null,
+        ])
+      ).toEqual([
+        ['Login', true],
+        ['Password', false],
+        ['PIN', false],
+        ['Token', true],
+      ]);
+      expect(usePasswordsStore.getState().currentPassword).toBe(saved);
+    });
+
+    it('requires a name and a value for every field', async () => {
+      const user = userEvent.setup();
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.clear(screen.getByLabelText('Field 1 name'));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(screen.getByRole('alert')).toHaveTextContent('Every field needs a name and a value.');
+      expect(screen.getByLabelText('Field 1 name')).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.getByLabelText('Field 1 value')).not.toHaveAttribute('aria-invalid');
+      expect(patchPassword).not.toHaveBeenCalled();
+    });
+
+    it('returns to the item without a request when nothing changed', async () => {
+      const user = userEvent.setup();
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(navigate).toHaveBeenCalledWith('/vault/vpn');
+      expect(patchPassword).not.toHaveBeenCalled();
+    });
+
+    it('keeps the edits and shows an error when saving fails', async () => {
+      const user = userEvent.setup();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      patchPassword.mockRejectedValue(new Error('boom'));
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.click(screen.getByRole('button', { name: 'Remove Email' }));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't save your changes.");
+      expect(nameInputs().map((input) => input.value)).toEqual(['Password']);
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('cancels without saving', async () => {
+      const user = userEvent.setup();
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.click(screen.getByRole('button', { name: 'Remove Email' }));
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(navigate).toHaveBeenCalledWith('/vault/vpn');
+      expect(patchPassword).not.toHaveBeenCalled();
+    });
   });
 });

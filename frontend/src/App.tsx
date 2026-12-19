@@ -104,6 +104,14 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/vault/:passwordId/edit"
+            element={
+              <ProtectedRoute>
+                <Vault mode="edit" />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<Navigate to="/password" replace />} />
         </Routes>
       </Suspense>
