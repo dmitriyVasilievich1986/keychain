@@ -1,11 +1,5 @@
-/*
- * Tailwind CSS. Preflight (Tailwind's base reset) is left out while MUI is still in use,
- * so it doesn't fight MUI's own styles. Swap these lines for `@import 'tailwindcss';`
- * once MUI is removed.
- */
-@layer theme, base, components, utilities;
-@import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+/* Tailwind CSS, including Preflight (its base reset). */
+@import 'tailwindcss';
 @import '@fontsource-variable/inter';
 
 /* Design tokens from the Keychain Figma file. */
