@@ -23,6 +23,40 @@
   --color-line-strong: #9389a4; /* input borders */
   --color-field: #fbfafd; /* input background */
   --color-danger: #c0264b;
+
+  /* Accents on light surfaces */
+  --color-accent: #514090; /* accent text and icons (labels, links, badges) */
+  --color-accent-soft: #eee9f7; /* status badge background */
+  --color-accent-subtle: #f0ebfb; /* secondary button background (Copy) */
+  --color-accent-border: #d6cde7; /* outlined button border */
+  --color-emblem: #e9e1fc; /* item emblem background */
+  --color-emblem-border: #dfd3f6;
+  --color-secret: #403451; /* masked values */
+  --color-on-lilac: #241b48; /* text and icons on lilac */
+
+  /* Dark sidebar */
+  --color-night-raised: #29243d; /* search box */
+  --color-night-border: #463e5c;
+  --color-night-tile: #302942; /* item icon tile */
+  --color-night-selected: #42365f; /* selected item */
+  --color-night-selected-border: #615080;
+  --color-night-divider: #413950;
+  --color-night-user: #342b48; /* account tile */
+  --color-on-night: #f8f7fd; /* headings */
+  --color-on-night-item: #e1daee; /* item names */
+  --color-on-night-muted: #c2b9d4; /* section labels, secondary text */
+  --color-on-night-placeholder: #d4cee2;
+  --color-on-night-icon: #d1c6e8; /* initials in item tiles */
+
+  /* Entrance animation: a short fade-and-rise, tuned per element with --rise-y / --rise-opacity. */
+  --animate-rise-in: rise-in 240ms ease-out both;
+
+  @keyframes rise-in {
+    from {
+      opacity: var(--rise-opacity, 0.8);
+      translate: 0 var(--rise-y, 8px);
+    }
+  }
 }
 
 body {

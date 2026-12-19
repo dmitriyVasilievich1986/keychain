@@ -1,7 +1,7 @@
 /**
  * @fileoverview Root application component.
  *
- * Renders the {@link Navbar} (hidden on `/login`) and declares the client-side routes,
+ * Renders the {@link Navbar} (hidden on `/login` and `/vault`) and declares the client-side routes,
  * lazily loading page components to keep the initial bundle small. Password
  * routes are guarded by {@link ProtectedRoute}, and unknown or root paths
  * redirect to `/password`.
@@ -24,12 +24,23 @@ const CreatePassword = lazy(() =>
 const Profile = lazy(() =>
   import('@pages/profile').then((module) => ({ default: module.Profile }))
 );
+const Vault = lazy(() => import('@pages/vault').then((module) => ({ default: module.Vault })));
+
+/**
+ * Whether a path belongs to a page that brings its own header, so the global navbar is hidden.
+ *
+ * @param pathname - The current location's path.
+ * @returns `true` for `/login` and the `/vault` pages.
+ */
+function hasOwnHeader(pathname: string): boolean {
+  return pathname === '/login' || pathname === '/vault' || pathname.startsWith('/vault/');
+}
 
 /**
  * Root application component.
  *
- * Renders the {@link Navbar} (except on `/login`, which has its own brand
- * header) and declares the client-side routes, lazily loading page components
+ * Renders the {@link Navbar} (except on `/login` and `/vault`, which have
+ * their own header) and declares the client-side routes, lazily loading page components
  * to keep the initial bundle small. Password routes are guarded by
  * {@link ProtectedRoute}, and unknown or root paths redirect to `/password`.
  *
@@ -40,7 +51,7 @@ function App() {
 
   return (
     <>
-      {pathname !== '/login' && <Navbar />}
+      {!hasOwnHeader(pathname) && <Navbar />}
       <Suspense fallback={null}>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -74,6 +85,22 @@ function App() {
             element={
               <ProtectedRoute>
                 <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vault"
+            element={
+              <ProtectedRoute>
+                <Vault />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/vault/:passwordId"
+            element={
+              <ProtectedRoute>
+                <Vault />
               </ProtectedRoute>
             }
           />

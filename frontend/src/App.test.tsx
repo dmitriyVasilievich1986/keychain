@@ -19,6 +19,7 @@ vi.mock('@pages/createPassword', () => ({
   CreatePassword: () => <div>create password page</div>,
 }));
 vi.mock('@pages/profile', () => ({ Profile: () => <div>profile page</div> }));
+vi.mock('@pages/vault', () => ({ Vault: () => <div>vault page</div> }));
 
 function renderAt(path: string) {
   return render(
@@ -41,6 +42,15 @@ describe('App', () => {
     expect(screen.queryByText('navbar')).not.toBeInTheDocument();
   });
 
+  it.each(['/vault', '/vault/7'])('hides the navbar on %s', async (path) => {
+    Cookies.set('accessToken', 'token-123');
+
+    renderAt(path);
+
+    expect(await screen.findByText('vault page')).toBeInTheDocument();
+    expect(screen.queryByText('navbar')).not.toBeInTheDocument();
+  });
+
   it('renders the navbar on other pages', async () => {
     Cookies.set('accessToken', 'token-123');
 
@@ -57,6 +67,8 @@ describe('App', () => {
       ['/password/7', 'password page'],
       ['/password/create', 'create password page'],
       ['/profile', 'profile page'],
+      ['/vault', 'vault page'],
+      ['/vault/7', 'vault page'],
       ['/does-not-exist', 'password page'],
     ])('renders %s as the %s', async (path, page) => {
       Cookies.set('accessToken', 'token-123');
@@ -68,7 +80,7 @@ describe('App', () => {
   });
 
   describe('without a session', () => {
-    it.each(['/password', '/password/7', '/password/create', '/profile'])(
+    it.each(['/password', '/password/7', '/password/create', '/profile', '/vault', '/vault/7'])(
       'redirects %s to the login page',
       async (path) => {
         renderAt(path);

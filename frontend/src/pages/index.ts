@@ -7,5 +7,6 @@ import { CreatePassword } from './createPassword';
 import { Login } from './login';
 import { Password } from './password';
 import { Profile } from './profile';
+import { Vault } from './vault';
 
-export { Login, Password, CreatePassword, Profile };
+export { Login, Password, CreatePassword, Profile, Vault };
