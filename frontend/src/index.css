@@ -6,6 +6,24 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
+@import '@fontsource-variable/inter';
+
+/* Design tokens from the Keychain Figma file. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f8f7fb; /* page background */
+  --color-night: #201b31; /* brand header / sidebar */
+  --color-lilac: #b7a7ff; /* brand tile */
+  --color-primary: #58449a; /* primary actions */
+  --color-primary-hover: #4a3985;
+  --color-ink: #211a33; /* headings and labels */
+  --color-ink-muted: #645c75; /* secondary text, placeholders */
+  --color-line: #e5e0ee; /* card borders */
+  --color-line-strong: #9389a4; /* input borders */
+  --color-field: #fbfafd; /* input background */
+  --color-danger: #c0264b;
+}
 
 body {
   margin: 0;

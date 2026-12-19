@@ -1,7 +1,7 @@
 /**
  * @fileoverview Root application component.
  *
- * Renders the persistent {@link Navbar} and declares the client-side routes,
+ * Renders the {@link Navbar} (hidden on `/login`) and declares the client-side routes,
  * lazily loading page components to keep the initial bundle small. Password
  * routes are guarded by {@link ProtectedRoute}, and unknown or root paths
  * redirect to `/password`.
@@ -9,7 +9,7 @@
 
 import './App.css';
 import { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate } from 'react-router';
+import { Routes, Route, Navigate, useLocation } from 'react-router';
 
 import { Navbar } from '@components/navbar';
 import { ProtectedRoute } from '@components/protectedRoute';
@@ -28,17 +28,19 @@ const Profile = lazy(() =>
 /**
  * Root application component.
  *
- * Renders the persistent {@link Navbar} and declares the client-side routes,
- * lazily loading page components to keep the initial bundle small. Password
- * routes are guarded by {@link ProtectedRoute}, and unknown or root paths
- * redirect to `/password`.
+ * Renders the {@link Navbar} (except on `/login`, which has its own brand
+ * header) and declares the client-side routes, lazily loading page components
+ * to keep the initial bundle small. Password routes are guarded by
+ * {@link ProtectedRoute}, and unknown or root paths redirect to `/password`.
  *
  * @returns The application's navbar and routed page content.
  */
 function App() {
+  const { pathname } = useLocation();
+
   return (
     <>
-      <Navbar />
+      {pathname !== '/login' && <Navbar />}
       <Suspense fallback={null}>
         <Routes>
           <Route path="/login" element={<Login />} />

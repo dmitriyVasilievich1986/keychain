@@ -34,11 +34,20 @@ describe('App', () => {
     Cookies.remove('accessToken');
   });
 
-  it('always renders the navbar', async () => {
+  it('hides the navbar on the login page', async () => {
     renderAt('/login');
 
-    expect(screen.getByText('navbar')).toBeInTheDocument();
     expect(await screen.findByText('login page')).toBeInTheDocument();
+    expect(screen.queryByText('navbar')).not.toBeInTheDocument();
+  });
+
+  it('renders the navbar on other pages', async () => {
+    Cookies.set('accessToken', 'token-123');
+
+    renderAt('/password');
+
+    expect(screen.getByText('navbar')).toBeInTheDocument();
+    expect(await screen.findByText('password page')).toBeInTheDocument();
   });
 
   describe('with a session', () => {

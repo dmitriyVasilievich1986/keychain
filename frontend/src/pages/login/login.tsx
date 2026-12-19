@@ -3,40 +3,33 @@
  * It is used to render the login page.
  */
 
-import Visibility from '@mui/icons-material/Visibility';
-import VisibilityOff from '@mui/icons-material/VisibilityOff';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import CardContent from '@mui/material/CardContent';
-import CircularProgress from '@mui/material/CircularProgress';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import Paper from '@mui/material/Paper';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import axios from 'axios';
-import classnames from 'classnames/bind';
+import classnames from 'classnames';
 import dayjs from 'dayjs';
 import Cookies from 'js-cookie';
-import { useState, useEffect, useActionState } from 'react';
+import { useState, useEffect, useActionState, useId } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
-import avatar from '@assets/avatar.svg';
-import { Image } from '@components/image';
+import eyeIcon from '@assets/eye.svg';
+import lockIcon from '@assets/lock.svg';
 import { useAuthAPIClient } from '@utils/apiClient/auth';
 import { useClearStore } from '@utils/useClearStore';
 
-import * as defaultStyle from './style.scss';
-
 import type { LoginFormState } from './types';
 
-const cx = classnames.bind(defaultStyle);
+/** Bordered box shared by both inputs; the ring shows while the inner input has focus. */
+const fieldBoxClass =
+  'flex h-12 w-full items-center rounded-lg border bg-field focus-within:ring-2 focus-within:ring-primary/30';
+
+/** Text input sitting inside {@link fieldBoxClass}: transparent, borderless, full width. */
+const inputClass =
+  'h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-sm leading-5 text-ink outline-none placeholder:text-ink-muted disabled:cursor-not-allowed';
 
 /**
  * Login page.
  *
- * Renders the username/password form with a show/hide password toggle, clears
- * any existing store state on mount, authenticates on submit via
+ * Renders the brand header and the sign-in card with a show/hide password
+ * toggle, clears any existing store state on mount, authenticates on submit via
  * `useActionState`, and redirects to the `redirectTo` query param (defaulting
  * to `/`) on success.
  *
@@ -46,6 +39,7 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const { clearAllStores } = useClearStore();
+  const id = useId();
 
   const [searchParams] = useSearchParams();
   const redirectTo = searchParams.get('redirectTo') ?? '/';
@@ -90,71 +84,112 @@ export function Login() {
   }, [state]);
 
   const error = isDirty ? '' : state.error;
+  const usernameId = `${id}-username`;
+  const passwordId = `${id}-password`;
+  const errorId = `${id}-error`;
+  const fieldBox = classnames(fieldBoxClass, error ? 'border-danger' : 'border-line-strong');
 
   return (
-    <Box className={cx('login-container')}>
-      <Paper elevation={10} className={cx('login-paper')}>
-        <CardContent>
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Image src={avatar} alt="avatar" width={100} height={100} />
-          </Box>
-          <form action={formAction}>
-            <Stack spacing={2} sx={{ marginTop: '1rem' }}>
-              <TextField
-                name="username"
-                label="Login"
-                variant="outlined"
-                fullWidth
-                error={!!error}
-                helperText={error}
-                disabled={isPending}
-                onChange={() => setIsDirty(true)}
-              />
-              <TextField
-                name="password"
-                label="Password"
-                variant="outlined"
-                fullWidth
-                type={showPassword ? 'text' : 'password'}
-                error={!!error}
-                helperText={error}
-                autoComplete="off"
-                onChange={() => setIsDirty(true)}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          onClick={() => setShowPassword(!showPassword)}
-                          aria-label="Toggle password visibility"
-                        >
-                          {showPassword ? <Visibility /> : <VisibilityOff />}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-                disabled={isPending}
-              />
-            </Stack>
-            <Button
-              variant="contained"
-              fullWidth
-              sx={{ marginTop: '2rem' }}
+    <div className="box-border flex min-h-screen flex-col bg-canvas font-sans **:box-border">
+      <header className="flex h-18 shrink-0 items-center bg-night px-12">
+        <div className="flex items-center gap-[11px]">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-lilac">
+            <img src={lockIcon} alt="" width={22} height={22} />
+          </span>
+          <span className="text-[23px] leading-7 font-bold tracking-[-0.65px] text-white">
+            Keychain
+          </span>
+        </div>
+      </header>
+
+      <main className="flex flex-1 flex-col items-center justify-center px-8 pt-12 pb-[78px]">
+        <div className="flex w-full max-w-[440px] flex-col gap-7 rounded-2xl border border-line bg-white p-9">
+          <div className="flex flex-col gap-2">
+            <h1 className="m-0 text-4xl leading-[43px] font-bold tracking-[-1.35px] text-ink">
+              Sign in
+            </h1>
+            <p className="m-0 text-sm leading-[22px] text-ink-muted">
+              Sign in to access your vault.
+            </p>
+          </div>
+
+          <form action={formAction} className="flex flex-col gap-7">
+            <div className="flex flex-col gap-[18px]">
+              <div className="flex flex-col gap-[7px]">
+                <label htmlFor={usernameId} className="text-sm leading-5 font-semibold text-ink">
+                  Username
+                </label>
+                <div className={classnames(fieldBox, 'px-3.5')}>
+                  <input
+                    id={usernameId}
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    placeholder="Enter your username"
+                    className={inputClass}
+                    disabled={isPending}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? errorId : undefined}
+                    onChange={() => setIsDirty(true)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-[7px]">
+                <label htmlFor={passwordId} className="text-sm leading-5 font-semibold text-ink">
+                  Password
+                </label>
+                <div className={classnames(fieldBox, 'gap-2 pr-1 pl-3.5')}>
+                  <input
+                    id={passwordId}
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    className={inputClass}
+                    disabled={isPending}
+                    aria-invalid={!!error}
+                    aria-describedby={error ? errorId : undefined}
+                    onChange={() => setIsDirty(true)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Toggle password visibility"
+                    aria-pressed={showPassword}
+                    className={classnames(
+                      'flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 p-0 focus-visible:outline-2 focus-visible:outline-primary',
+                      showPassword ? 'bg-line' : 'bg-transparent hover:bg-line/60'
+                    )}
+                  >
+                    <img src={eyeIcon} alt="" width={16} height={16} />
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p id={errorId} role="alert" className="m-0 text-sm leading-5 text-danger">
+                  {error}
+                </p>
+              )}
+            </div>
+
+            <button
               type="submit"
               disabled={isPending}
+              className="flex h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-[9px] border-0 bg-primary font-sans text-sm leading-5 font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-70"
             >
-              {isPending ? <CircularProgress size={20} /> : 'Login'}
-            </Button>
+              {isPending && (
+                <span
+                  aria-hidden="true"
+                  className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                />
+              )}
+              Sign in
+            </button>
           </form>
-        </CardContent>
-      </Paper>
-    </Box>
+        </div>
+      </main>
+    </div>
   );
 }
