@@ -10,12 +10,8 @@
 import type { PasswordField } from '@store/passwords';
 import type { PasswordFieldRequest } from '@utils/apiClient/password/types';
 
-/** Name/value split of a field row: 30% for the name, 70% for the value. */
-export const NAME_INPUT_SX = { flex: 3, minWidth: 0 } as const;
-export const VALUE_INPUT_SX = { flex: 7, minWidth: 0 } as const;
-
 /**
- * Editable state of one field row in the password card.
+ * Editable state of one field row in the item editor.
  *
  * @property {string} key - Stable React key for the row.
  * @property {string} name - Field name as currently typed.
@@ -40,16 +36,6 @@ export type FieldDraft = {
  */
 export function getCurrentValue(field: PasswordField): string {
   return field.values.at(-1)?.value ?? '';
-}
-
-/**
- * Returns the previous values of a field (everything but the current one), newest first.
- *
- * @param field - The field to read.
- * @returns The field's value history without the current value.
- */
-export function getHistoryValues(field: PasswordField): PasswordField['values'] {
-  return field.values.slice(0, -1).reverse();
 }
 
 /**
@@ -111,20 +97,10 @@ export function deleteDraft(draft: FieldDraft): FieldDraft | null {
 }
 
 /**
- * Makes a deleted draft active again.
- *
- * @param draft - The draft to restore.
- * @returns The active draft.
- */
-export function restoreDraft(draft: FieldDraft): FieldDraft {
-  return { ...draft, deleted: false };
-}
-
-/**
  * Moves an active draft one place up or down among the active drafts.
  *
- * Deleted drafts are listed in their own section, so they are skipped: the draft swaps places with
- * the nearest active draft in the given direction, and deleted drafts keep their place in the list.
+ * Deleted drafts are not shown, so they are skipped: the draft swaps places with the nearest active
+ * draft in the given direction, and deleted drafts keep their place in the list.
  * The list order is what defines each field's `position` when it is saved.
  *
  * @param drafts - All drafts, in position order.

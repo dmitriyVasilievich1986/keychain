@@ -7,9 +7,9 @@ import { useNavigate } from 'react-router';
 
 import lockIcon from '@assets/vault/lock-tip.svg';
 import pencilIcon from '@assets/vault/pencil.svg';
-import { getCurrentValue } from '@pages/password/passwordCard/fields';
 
 import { CredentialRow } from './CredentialRow';
+import { getCurrentValue } from './fields';
 import { ItemHeading } from './ItemHeading';
 
 import type { Password } from '@store/passwords';

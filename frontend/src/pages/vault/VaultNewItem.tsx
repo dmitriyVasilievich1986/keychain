@@ -10,9 +10,10 @@ import { useNavigate } from 'react-router';
 import plusIcon from '@assets/vault/plus-accent.svg';
 import plusEmblemIcon from '@assets/vault/plus-emblem.svg';
 import trashIcon from '@assets/vault/trash.svg';
-import { toFieldRequests, type FieldDraft } from '@pages/password/passwordCard/fields';
 import { usePasswordsStore } from '@store/passwords';
 import { usePasswordAPIClient } from '@utils/apiClient/password';
+
+import { toFieldRequests, type FieldDraft } from './fields';
 
 /** One credential row of the form. */
 type FieldRow = { key: string; name: string; value: string };

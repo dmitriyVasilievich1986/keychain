@@ -7,6 +7,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import plusIcon from '@assets/vault/plus-accent.svg';
+import { usePasswordsStore, type Password } from '@store/passwords';
+import { usePasswordAPIClient } from '@utils/apiClient/password';
+
+import { FieldEditorRow } from './FieldEditorRow';
 import {
   createDrafts,
   deleteDraft,
@@ -16,11 +20,7 @@ import {
   moveDraft,
   toFieldRequests,
   type FieldDraft,
-} from '@pages/password/passwordCard/fields';
-import { usePasswordsStore, type Password } from '@store/passwords';
-import { usePasswordAPIClient } from '@utils/apiClient/password';
-
-import { FieldEditorRow } from './FieldEditorRow';
+} from './fields';
 import { ItemHeading } from './ItemHeading';
 
 /** Classes shared by the Cancel and Save changes buttons. */

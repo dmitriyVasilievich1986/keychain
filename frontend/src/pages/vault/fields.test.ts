@@ -1,6 +1,6 @@
 /**
- * Tests for the password field helpers: active-field ordering, current/history values, drafts,
- * and the `fields` payload sent to the password API.
+ * Tests for the vault field helpers: current values, drafts, ordering, and the `fields` payload
+ * sent to the password API.
  */
 
 import { describe, expect, it } from 'vite-plus/test';
@@ -9,12 +9,10 @@ import {
   createDrafts,
   deleteDraft,
   getCurrentValue,
-  getHistoryValues,
   isDraftChanged,
   isDraftValid,
   isOrderChanged,
   moveDraft,
-  restoreDraft,
   toFieldRequests,
   type FieldDraft,
 } from './fields';
@@ -58,15 +56,10 @@ function draftOf(field: PasswordField, overrides: Partial<FieldDraft> = {}): Fie
   };
 }
 
-describe('password field helpers', () => {
+describe('vault field helpers', () => {
   it('getCurrentValue returns the last value, or an empty string without values', () => {
     expect(getCurrentValue(username)).toBe('alice3');
     expect(getCurrentValue(makeField({ values: [] }))).toBe('');
-  });
-
-  it('getHistoryValues returns the previous values newest first', () => {
-    expect(getHistoryValues(username).map((v) => v.value)).toEqual(['alice2', 'alice']);
-    expect(getHistoryValues(secret)).toEqual([]);
   });
 
   it('createDrafts covers all fields in position order, marking deleted ones', () => {
@@ -100,10 +93,6 @@ describe('password field helpers', () => {
     expect(
       deleteDraft({ key: 'new-0', name: 'email', value: 'a@b.c', deleted: false, field: null })
     ).toBeNull();
-  });
-
-  it('restoreDraft makes a deleted field active again', () => {
-    expect(restoreDraft(draftOf(deleted))).toEqual(draftOf(deleted, { deleted: false }));
   });
 
   const otp = makeField({ name: 'otp', position: 3 });
