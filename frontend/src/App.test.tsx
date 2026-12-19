@@ -1,5 +1,6 @@
 /**
- * Tests for App routing: lazy pages, redirects, and the auth guard on protected routes.
+ * Tests for App routing: lazy pages, redirects (old paths land on the vault), and the auth guard on
+ * protected routes.
  */
 
 import { cleanup, render, screen } from '@testing-library/react';
@@ -12,13 +13,7 @@ import { useUserStore } from '@store/user';
 
 import App from './App';
 
-vi.mock('@components/navbar', () => ({ Navbar: () => <nav>navbar</nav> }));
 vi.mock('@pages/login', () => ({ Login: () => <div>login page</div> }));
-vi.mock('@pages/password', () => ({ Password: () => <div>password page</div> }));
-vi.mock('@pages/createPassword', () => ({
-  CreatePassword: () => <div>create password page</div>,
-}));
-vi.mock('@pages/profile', () => ({ Profile: () => <div>profile page</div> }));
 vi.mock('@pages/vault', () => ({
   Vault: (props: { mode?: string }) => (
     <div>{props.mode ? `vault ${props.mode} page` : 'vault page'}</div>
@@ -39,46 +34,25 @@ describe('App', () => {
     Cookies.remove('accessToken');
   });
 
-  it('hides the navbar on the login page', async () => {
+  it('renders the login page', async () => {
     renderAt('/login');
 
     expect(await screen.findByText('login page')).toBeInTheDocument();
-    expect(screen.queryByText('navbar')).not.toBeInTheDocument();
-  });
-
-  it.each(['/vault', '/vault/new', '/vault/7', '/vault/7/edit'])(
-    'hides the navbar on %s',
-    async (path) => {
-      Cookies.set('accessToken', 'token-123');
-
-      renderAt(path);
-
-      expect(await screen.findByText(/^vault/)).toBeInTheDocument();
-      expect(screen.queryByText('navbar')).not.toBeInTheDocument();
-    }
-  );
-
-  it('renders the navbar on other pages', async () => {
-    Cookies.set('accessToken', 'token-123');
-
-    renderAt('/password');
-
-    expect(screen.getByText('navbar')).toBeInTheDocument();
-    expect(await screen.findByText('password page')).toBeInTheDocument();
   });
 
   describe('with a session', () => {
     it.each([
-      ['/', 'password page'],
-      ['/password', 'password page'],
-      ['/password/7', 'password page'],
-      ['/password/create', 'create password page'],
-      ['/profile', 'profile page'],
+      ['/', 'vault page'],
       ['/vault', 'vault page'],
       ['/vault/new', 'vault create page'],
       ['/vault/7', 'vault page'],
       ['/vault/7/edit', 'vault edit page'],
-      ['/does-not-exist', 'password page'],
+      ['/does-not-exist', 'vault page'],
+      // The old MUI pages are gone; their paths land on the vault.
+      ['/password', 'vault page'],
+      ['/password/7', 'vault page'],
+      ['/password/create', 'vault page'],
+      ['/profile', 'vault page'],
     ])('renders %s as the %s', async (path, page) => {
       Cookies.set('accessToken', 'token-123');
 
@@ -89,20 +63,14 @@ describe('App', () => {
   });
 
   describe('without a session', () => {
-    it.each([
-      '/password',
-      '/password/7',
-      '/password/create',
-      '/profile',
-      '/vault',
-      '/vault/new',
-      '/vault/7',
-      '/vault/7/edit',
-    ])('redirects %s to the login page', async (path) => {
-      renderAt(path);
+    it.each(['/', '/vault', '/vault/new', '/vault/7', '/vault/7/edit', '/password'])(
+      'redirects %s to the login page',
+      async (path) => {
+        renderAt(path);
 
-      expect(await screen.findByText('login page')).toBeInTheDocument();
-    });
+        expect(await screen.findByText('login page')).toBeInTheDocument();
+      }
+    );
 
     // Regression: ProtectedRoute used to clear the stores during render, which re-rendered it in
     // a loop until React aborted with "Maximum update depth exceeded".
@@ -119,7 +87,7 @@ describe('App', () => {
       });
 
       try {
-        renderAt('/password');
+        renderAt('/vault');
 
         expect(await screen.findByText('login page')).toBeInTheDocument();
         expect(useUserStore.getState().user).toBeNull();
