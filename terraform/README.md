@@ -13,6 +13,9 @@ Infrastructure for running Keychain on Google Cloud. For now it contains:
   `/keychain/` to the backend) and `keychain-backend` (internal-only ingress).
 - **Network** — a VPC + subnet with Private Google Access, used by the frontend's
   Direct VPC egress to reach the internal-only backend.
+- **Icons bucket** — a Cloud Storage bucket with the item icons. The browser
+  loads them directly from it; anyone can read an icon by its URL, nobody can
+  list the bucket.
 
 ## Layout
 
@@ -26,7 +29,8 @@ terraform/
     ├── github_actions/                 # Workload Identity Federation for GitHub Actions
     ├── secrets/                        # Secret Manager secrets (values added outside Terraform)
     ├── cloud_run/                      # Cloud Run service + runtime service account (used twice)
-    └── network/                        # VPC + subnet for Direct VPC egress
+    ├── network/                        # VPC + subnet for Direct VPC egress
+    └── storage_bucket/                 # Cloud Storage bucket (item icons, public read)
 ```
 
 Each piece of infrastructure lives in its own module under `modules/`; the root
@@ -78,6 +82,7 @@ variables (Settings -> Secrets and variables -> Actions -> Variables):
 | `GCP_SERVICE_ACCOUNT` | `terraform output -raw github_service_account` |
 | `GCP_BACKEND_IMAGE` | `terraform output -raw backend_image` |
 | `GCP_FRONTEND_IMAGE` | `terraform output -raw frontend_image` |
+| `GCP_IMAGES_HOST` | `terraform output -raw icons_url` |
 
 The `push-images` stage of `tag_docker_push.yml` then pushes every release to
 Artifact Registry as well as ghcr.io. Leave a `GCP_*_IMAGE` variable unset to skip
@@ -135,6 +140,25 @@ terraform output frontend_url
 gcloud run deploy keychain-frontend --region <region> --image <frontend_image>:latest
 ```
 
+## Item icons
+
+Icons live in the `icons_bucket` bucket, not in the image. The frontend bundle
+reads their base URL from `VITE_IMAGES_HOST` at build time: `build_docker.yml`
+passes `GCP_IMAGES_HOST` as a build argument to `nginx/Dockerfile`, and without
+it the bundle falls back to `/static/i` (served by nginx in docker-compose). The
+Cloud Run nginx config has no `/static/i/` location.
+
+Upload icons with a long cache lifetime (Cloud Storage defaults public objects
+to `max-age=3600`):
+
+```bash
+gcloud storage cp <icons>/* "gs://$(terraform output -raw icons_bucket)/" \
+  --cache-control="public, max-age=31536000, immutable"
+```
+
+An item's `image_url` is the object name, e.g. `vpn.png` →
+`<icons_url>/vpn.png`.
+
 ## Cost protection
 
 There is no load balancer, Cloud Armor or CDN in front (they cost a fixed
@@ -148,3 +172,7 @@ monthly fee). Instead the bill is bounded by:
    kept in each instance's memory.
 3. **Internal-only backend** — nobody can skip the frontend's limits and call the
    backend (and Firestore) directly.
+
+Icon downloads go straight to Cloud Storage, so nginx's rate limits do not cover
+them; they are billed as Cloud Storage egress. Icons are small and cached by
+browsers for a year, so this stays negligible in normal use.

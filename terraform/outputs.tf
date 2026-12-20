@@ -47,3 +47,13 @@ output "backend_secret_ids" {
   description = "Secret Manager secrets that need a value before the backend can start."
   value       = values(module.secrets.secret_ids)
 }
+
+output "icons_bucket" {
+  description = "Cloud Storage bucket holding the item icons; upload them with gcloud storage cp."
+  value       = module.icons_bucket.name
+}
+
+output "icons_url" {
+  description = "Public base URL of the item icons; GitHub repository variable GCP_IMAGES_HOST (baked into the frontend bundle as VITE_IMAGES_HOST)."
+  value       = module.icons_bucket.url
+}
