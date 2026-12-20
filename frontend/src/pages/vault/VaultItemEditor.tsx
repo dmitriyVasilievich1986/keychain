@@ -3,10 +3,11 @@
  * It is used to render the edit screen of one vault item: rename, reorder, add or remove fields.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import plusIcon from '@assets/vault/plus-accent.svg';
+import { ItemIcon } from '@components/itemIcon';
 import { usePasswordsStore, type Password } from '@store/passwords';
 import { usePasswordAPIClient } from '@utils/apiClient/password';
 
@@ -30,11 +31,11 @@ const ACTION_BUTTON_CLASSES =
 /**
  * Edit screen of a vault item, built from the "Keychain · Edit item" Figma design.
  *
- * Every edit (renames, new values, new fields, removals, moves) stays local until "Save changes"
- * sends them all in one `PATCH /api/v1/password/{id}`, using the same rules as the old password
- * page: a changed value is added to the field's history, and a removed field is only marked as
- * deleted so it keeps its history. Removed fields leave the list straight away. "Cancel" drops the
- * edits and returns to the item.
+ * Every edit (the icon URL, renames, new values, new fields, removals, moves) stays local until
+ * "Save changes" sends them in one `PATCH /api/v1/password/{id}`, with only the parts that changed: a
+ * changed value is added to the field's history, and a removed field is only marked as deleted so
+ * it keeps its history. Removed fields leave the list straight away. The icon is previewed while its
+ * URL is filled in; clearing it removes the icon. "Cancel" drops the edits and returns to the item.
  *
  * @param props - Component props.
  * @param props.password - The saved item being edited.
@@ -58,7 +59,9 @@ export function VaultItemEditor(props: {
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const [iconUrl, setIconUrl] = useState(password.imageUrl ?? '');
   const newNameRef = useRef<HTMLInputElement>(null);
+  const iconUrlId = useId();
 
   const activeDrafts = drafts.filter((draft) => !draft.deleted);
   const itemUrl = `/vault/${password.id}`;
@@ -101,8 +104,9 @@ export function VaultItemEditor(props: {
   };
 
   /**
-   * Saves all edits in one request and returns to the item. Every field needs a name and a value;
-   * with nothing changed it just returns to the item.
+   * Saves all edits in one request and returns to the item, sending the icon and the fields only
+   * when they changed. Every field needs a name and a value; with nothing changed it just returns
+   * to the item.
    */
   const handleSave = () => {
     if (saving) return;
@@ -115,13 +119,19 @@ export function VaultItemEditor(props: {
       return;
     }
     setShowErrors(false);
-    if (!trimmed.some(isDraftChanged) && !isOrderChanged(trimmed)) {
+    const imageUrl = iconUrl.trim() || null;
+    const iconChanged = imageUrl !== password.imageUrl;
+    const fieldsChanged = trimmed.some(isDraftChanged) || isOrderChanged(trimmed);
+    if (!iconChanged && !fieldsChanged) {
       navigate(itemUrl);
       return;
     }
     setSaving(true);
     setSaveError('');
-    patchPassword(password.id, { fields: toFieldRequests(trimmed) })
+    patchPassword(password.id, {
+      ...(iconChanged && { imageUrl }),
+      ...(fieldsChanged && { fields: toFieldRequests(trimmed) }),
+    })
       .then((response) => {
         updatePassword(response);
         navigate(itemUrl);
@@ -138,8 +148,39 @@ export function VaultItemEditor(props: {
       <ItemHeading password={password} label="Edit item" />
 
       <section
+        aria-label="Icon"
+        className="flex animate-rise-in items-end gap-3 rounded-2xl border border-line bg-white px-6 py-[19px] [--rise-y:9px] [animation-delay:55ms] [animation-duration:280ms] motion-reduce:animate-none"
+      >
+        <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
+          <label htmlFor={iconUrlId} className="text-[13px] leading-[19px] font-semibold text-ink">
+            Icon URL
+          </label>
+          <input
+            id={iconUrlId}
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            value={iconUrl}
+            onChange={(event) => setIconUrl(event.target.value)}
+            placeholder="https://example.com/logo.png"
+            className="h-10 w-full min-w-0 rounded-lg border border-line bg-field px-[11px] font-sans text-sm leading-5 font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-muted focus:border-primary focus:outline-2 focus:outline-primary/25"
+          />
+        </div>
+        {iconUrl.trim() && (
+          <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-emblem-border bg-emblem">
+            <ItemIcon
+              name={password.name}
+              imageUrl={iconUrl.trim()}
+              size={24}
+              className="text-base text-accent"
+            />
+          </span>
+        )}
+      </section>
+
+      <section
         aria-labelledby="manage-fields-heading"
-        className="flex animate-rise-in flex-col gap-3 rounded-2xl border border-line bg-white px-6 py-[19px] [--rise-y:9px] [animation-delay:55ms] [animation-duration:280ms] motion-reduce:animate-none"
+        className="flex animate-rise-in flex-col gap-3 rounded-2xl border border-line bg-white px-6 py-[19px] [--rise-y:9px] [animation-delay:90ms] [animation-duration:280ms] motion-reduce:animate-none"
       >
         <div className="flex flex-col gap-[3px]">
           <h2
@@ -199,7 +240,7 @@ export function VaultItemEditor(props: {
         </button>
       </section>
 
-      <div className="flex animate-rise-in items-center justify-end gap-2.5 [--rise-opacity:0.82] [--rise-y:5px] [animation-delay:120ms] [animation-duration:260ms] motion-reduce:animate-none">
+      <div className="flex animate-rise-in items-center justify-end gap-2.5 [--rise-opacity:0.82] [--rise-y:5px] [animation-delay:150ms] [animation-duration:260ms] motion-reduce:animate-none">
         {(showErrors || saveError) && (
           <p role="alert" className="m-0 mr-auto text-[13px] leading-5 text-danger">
             {saveError || 'Every field needs a name and a value.'}

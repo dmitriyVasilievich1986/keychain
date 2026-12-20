@@ -1,5 +1,5 @@
 /**
- * Tests for ItemIcon: the item's logo and the first-letter fallback.
+ * Tests for ItemIcon: the item's logo (path or full URL) and the first-letter fallback.
  */
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -43,5 +43,29 @@ describe('ItemIcon', () => {
     render(<ItemIcon name="   " imageUrl={null} size={24} />);
 
     expect(screen.getByText('?')).toBeInTheDocument();
+  });
+
+  it('uses a full URL as it is', () => {
+    const { container } = render(
+      <ItemIcon name="VPN" imageUrl="https://cdn.example.com/vpn.svg" size={24} />
+    );
+
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/vpn.svg'
+    );
+  });
+
+  it('tries a new image after the previous one failed', () => {
+    const { container, rerender } = render(<ItemIcon name="Cloud" imageUrl="bad.png" size={24} />);
+    fireEvent.error(container.querySelector('img')!);
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+
+    rerender(<ItemIcon name="Cloud" imageUrl="good.png" size={24} />);
+
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${import.meta.env.VITE_IMAGES_HOST}/good.png`
+    );
   });
 });

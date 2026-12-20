@@ -2,7 +2,10 @@
 export type ItemIconProps = {
   /** The item's name; its first letter is the fallback. */
   name: string;
-  /** Path of the item's image under `VITE_IMAGES_HOST`, or `null` when it has none. */
+  /**
+   * The item's image: a full `http(s)://` URL, or a path under `VITE_IMAGES_HOST`; `null` when it
+   * has none.
+   */
   imageUrl: string | null;
   /** Width and height of the image, in pixels. */
   size: number;

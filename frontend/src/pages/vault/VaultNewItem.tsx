@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router';
 import plusIcon from '@assets/vault/plus-accent.svg';
 import plusEmblemIcon from '@assets/vault/plus-emblem.svg';
 import trashIcon from '@assets/vault/trash.svg';
+import { ItemIcon } from '@components/itemIcon';
 import { usePasswordsStore } from '@store/passwords';
 import { usePasswordAPIClient } from '@utils/apiClient/password';
 
@@ -37,8 +38,9 @@ function isBlank(row: FieldRow): boolean {
 /**
  * Form for adding a new item to the vault, built from the "Keychain · New Item" Figma design.
  *
- * Asks for the item's name and any number of credentials (field name and value). The item needs a
- * name; each credential needs both a name and a value, and rows left completely empty are skipped.
+ * Asks for the item's name, an optional icon URL (previewed while it is filled in) and any number of
+ * credentials (field name and value). The item needs a name; each credential needs both a name and
+ * a value, and rows left completely empty are skipped.
  * "Save item" creates the item with its fields in one `POST /api/v1/password`, adds it to the list
  * and opens it. "Cancel" returns to the vault.
  *
@@ -49,8 +51,10 @@ export function VaultNewItem() {
   const { addPassword, setCurrentPassword } = usePasswordsStore();
   const { postPassword } = usePasswordAPIClient();
   const nameId = useId();
+  const iconUrlId = useId();
 
   const [name, setName] = useState('');
+  const [iconUrl, setIconUrl] = useState('');
   const [rows, setRows] = useState<FieldRow[]>([{ key: 'row-0', name: '', value: '' }]);
   const [rowCount, setRowCount] = useState(1);
   const [showErrors, setShowErrors] = useState(false);
@@ -107,7 +111,11 @@ export function VaultNewItem() {
       deleted: false,
       field: null,
     }));
-    postPassword({ name: name.trim(), imageUrl: null, fields: toFieldRequests(drafts) })
+    postPassword({
+      name: name.trim(),
+      imageUrl: iconUrl.trim() || null,
+      fields: toFieldRequests(drafts),
+    })
       .then((response) => {
         addPassword(response);
         setCurrentPassword(response);
@@ -151,6 +159,34 @@ export function VaultNewItem() {
               nameInvalid ? 'border-danger' : 'border-field-border'
             )}
           />
+        </div>
+
+        <div className="flex items-end gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-[7px]">
+            <label htmlFor={iconUrlId} className={LABEL_CLASSES}>
+              Icon URL
+            </label>
+            <input
+              id={iconUrlId}
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              value={iconUrl}
+              onChange={(event) => setIconUrl(event.target.value)}
+              placeholder="https://example.com/logo.png"
+              className={classnames(INPUT_CLASSES, 'border-field-border')}
+            />
+          </div>
+          {iconUrl.trim() && (
+            <span className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-emblem-border bg-emblem">
+              <ItemIcon
+                name={name}
+                imageUrl={iconUrl.trim()}
+                size={26}
+                className="text-base text-accent"
+              />
+            </span>
+          )}
         </div>
 
         <hr className="m-0 h-px border-0 bg-line" />

@@ -333,6 +333,54 @@ describe('Vault', () => {
       expect(usePasswordsStore.getState().currentPassword).toBe(saved);
     });
 
+    it('previews the icon while its URL is filled in', async () => {
+      const user = userEvent.setup();
+      const { container } = renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+      const iconUrl = screen.getByLabelText('Icon URL');
+      expect(iconUrl).toHaveValue('');
+      expect(container.querySelector('main img[src^="https://"]')).not.toBeInTheDocument();
+
+      await user.type(iconUrl, 'https://cdn.example.com/vpn.svg');
+
+      expect(
+        container.querySelector('main img[src="https://cdn.example.com/vpn.svg"]')
+      ).toBeInTheDocument();
+
+      await user.clear(iconUrl);
+
+      expect(container.querySelector('main img[src^="https://"]')).not.toBeInTheDocument();
+    });
+
+    it('saves only the icon when only the icon changed', async () => {
+      const user = userEvent.setup();
+      patchPassword.mockResolvedValue({ ...vpn, imageUrl: 'https://cdn.example.com/vpn.svg' });
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+
+      await user.type(screen.getByLabelText('Icon URL'), ' https://cdn.example.com/vpn.svg ');
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith('/vault/vpn'));
+      expect(patchPassword).toHaveBeenCalledWith('vpn', {
+        imageUrl: 'https://cdn.example.com/vpn.svg',
+      });
+    });
+
+    it('removes the icon when its URL is cleared', async () => {
+      const user = userEvent.setup();
+      getPassword.mockResolvedValue({ ...vpn, imageUrl: 'vpn.png' });
+      patchPassword.mockResolvedValue({ ...vpn, imageUrl: null });
+      renderAt('/vault/vpn/edit');
+      await screen.findByRole('heading', { name: 'Manage fields' });
+      expect(screen.getByLabelText('Icon URL')).toHaveValue('vpn.png');
+
+      await user.clear(screen.getByLabelText('Icon URL'));
+      await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(patchPassword).toHaveBeenCalledWith('vpn', { imageUrl: null }));
+    });
+
     it('requires a name and a value for every field', async () => {
       const user = userEvent.setup();
       renderAt('/vault/vpn/edit');
@@ -437,6 +485,26 @@ describe('Vault', () => {
       ]);
       expect(usePasswordsStore.getState().currentPassword).toBe(created);
       expect(usePasswordsStore.getState().passwords.at(-1)).toBe(created);
+    });
+
+    it('previews the icon and saves it with the new item', async () => {
+      const user = userEvent.setup();
+      postPassword.mockResolvedValue({ ...vpn, id: 'new-id', name: 'Work VPN', fields: [] });
+      await renderForm();
+      expect(screen.getByLabelText('Icon URL')).toHaveValue('');
+      expect(document.querySelector('main img[src^="https://"]')).not.toBeInTheDocument();
+
+      await user.type(screen.getByLabelText('Item name'), 'Work VPN');
+      await user.type(screen.getByLabelText('Icon URL'), ' https://cdn.example.com/vpn.svg ');
+
+      expect(
+        document.querySelector('main img[src="https://cdn.example.com/vpn.svg"]')
+      ).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Save item' }));
+
+      await waitFor(() => expect(navigate).toHaveBeenCalledWith('/vault/new-id'));
+      expect(postPassword.mock.calls[0][0].imageUrl).toBe('https://cdn.example.com/vpn.svg');
     });
 
     it('requires an item name and both parts of a started field', async () => {
