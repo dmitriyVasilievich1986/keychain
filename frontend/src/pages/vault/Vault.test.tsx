@@ -242,6 +242,18 @@ describe('Vault', () => {
     expect(navigate).toHaveBeenCalledWith('/vault/new');
   });
 
+  it('signs out: erases the token and goes to login with a redirect back', async () => {
+    const user = userEvent.setup();
+    renderAt('/vault/vpn');
+    await screen.findByRole('heading', { name: 'VPN credentials' });
+    expect(await screen.findByText('macys')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+
+    expect(Cookies.get('accessToken')).toBeUndefined();
+    expect(navigate).toHaveBeenCalledWith('/login?redirectTo=%2Fvault%2Fvpn', { replace: true });
+  });
+
   it('shows an error when the item fails to load', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     getPassword.mockRejectedValue(new Error('boom'));

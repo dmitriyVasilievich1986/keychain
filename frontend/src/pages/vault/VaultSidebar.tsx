@@ -4,13 +4,15 @@
  */
 
 import classnames from 'classnames';
+import Cookies from 'js-cookie';
 import { useId, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router';
+import { NavLink, useLocation, useNavigate } from 'react-router';
 
 import lockIcon from '@assets/lock.svg';
 import chevronIcon from '@assets/vault/chevron-right.svg';
 import plusIcon from '@assets/vault/plus.svg';
 import searchIcon from '@assets/vault/search.svg';
+import signOutIcon from '@assets/vault/sign-out.svg';
 import userIcon from '@assets/vault/user.svg';
 import { ItemIcon } from '@components/itemIcon';
 
@@ -22,7 +24,9 @@ import type { User } from '@store/user';
  *
  * Lists the user's items, filtered by the search box, with the selected one highlighted. Each item
  * links to `/vault/:id`. "New item" opens the new item form at `/vault/new`.
- * The signed-in user is shown at the bottom.
+ * The signed-in user is shown at the bottom, with a sign-out button that erases the `accessToken`
+ * cookie and goes to the login page (which clears the stores), with a `redirectTo` back to the
+ * current page.
  *
  * @param props - Component props.
  * @param props.items - All of the user's items.
@@ -37,7 +41,16 @@ export function VaultSidebar(props: {
 }) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
   const searchId = useId();
+
+  // Erase the token and go to the login page (which clears the stores when it opens), with a
+  // `redirectTo` so signing in again returns to this page.
+  const handleSignOut = () => {
+    const redirectTo = encodeURIComponent(`${location.pathname}${location.search}`);
+    Cookies.remove('accessToken');
+    navigate(`/login?redirectTo=${redirectTo}`, { replace: true });
+  };
 
   const normalizedQuery = query.trim().toLowerCase();
   const visibleItems = normalizedQuery
@@ -154,6 +167,15 @@ export function VaultSidebar(props: {
               <span className="text-xs leading-4 text-on-night-muted">Signed in</span>
             </div>
           )}
+          <button
+            type="button"
+            aria-label="Sign out"
+            title="Sign out"
+            onClick={handleSignOut}
+            className="ml-auto flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 hover:bg-night-raised focus-visible:outline-2 focus-visible:outline-lilac"
+          >
+            <img src={signOutIcon} alt="" width={18} height={18} />
+          </button>
         </div>
       </div>
     </aside>
