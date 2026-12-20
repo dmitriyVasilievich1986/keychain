@@ -1,9 +1,14 @@
 # Build context: repository root (needs ./frontend, ./scripts and ./.git)
 FROM node:24-slim AS frontend
 
+# Base URL of the item icons, baked into the bundle. The default is served by
+# nginx (production target); the Cloud Run image is built with the icons
+# bucket's URL (terraform output icons_url), so nginx does not serve icons there.
+ARG VITE_IMAGES_HOST="/static/i"
+
 ENV VITE_API_PREFIX="/keychain"
 ENV VITE_API_HOST=""
-ENV VITE_IMAGES_HOST="/static/i"
+ENV VITE_IMAGES_HOST="${VITE_IMAGES_HOST}"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates git \

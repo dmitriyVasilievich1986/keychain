@@ -129,12 +129,16 @@ jobs:
       # ./frontend and ./nginx, plus ./scripts and ./.git), so the context is
       # the repository root.
       # One tag serves both Intel/AMD hosts and ARM hosts (e.g. Apple Silicon).
+      # The frontend bundle loads item icons from the Cloud Storage bucket when
+      # the repository variable GCP_IMAGES_HOST is set (terraform output
+      # icons_url); unset, it keeps the Dockerfile's default, /static/i.
       - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
+          build-args: ${{ matrix.name == 'frontend' && vars.GCP_IMAGES_HOST != '' && format('VITE_IMAGES_HOST={0}', vars.GCP_IMAGES_HOST) || '' }}
           platforms: linux/amd64,linux/arm64
           push: ${{ inputs.push }}
           tags: ${{ steps.image.outputs.tags }}

@@ -12,6 +12,9 @@ locals {
 
   backend_image_name  = "keychain-backend"
   frontend_image_name = "keychain-frontend"
+
+  # Bucket names are global across Cloud Storage, hence the project prefix.
+  icons_bucket_name = "${var.project_id}-keychain-icons${var.env}"
 }
 
 module "artifact_registry" {
@@ -52,6 +55,18 @@ module "secrets" {
   project_id = var.project_id
   location   = var.region
   secret_ids = values(local.backend_secrets)
+}
+
+# Item icons. The browser loads them straight from Cloud Storage (the
+# frontend image is built with VITE_IMAGES_HOST = icons_url), so nginx does
+# not serve them. Objects are public by URL; the bucket cannot be listed.
+module "icons_bucket" {
+  source = "./modules/storage_bucket"
+
+  project_id  = var.project_id
+  name        = local.icons_bucket_name
+  location    = var.region
+  public_read = true
 }
 
 module "network" {
