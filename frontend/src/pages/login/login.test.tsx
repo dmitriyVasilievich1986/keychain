@@ -40,7 +40,7 @@ vi.mock('js-cookie', () => ({
 }));
 
 function getUsernameField() {
-  return screen.getByRole('textbox', { name: 'Login' });
+  return screen.getByRole('textbox', { name: 'Username' });
 }
 
 function getPasswordField() {
@@ -51,7 +51,7 @@ async function submitLogin(username: string, password: string) {
   const user = userEvent.setup();
   await user.type(getUsernameField(), username);
   await user.type(getPasswordField(), password);
-  await user.click(screen.getByRole('button', { name: 'Login' }));
+  await user.click(screen.getByRole('button', { name: 'Sign in' }));
   return user;
 }
 
@@ -79,8 +79,8 @@ describe('Login', () => {
 
     expect(getUsernameField()).toBeInTheDocument();
     expect(getPasswordField()).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument();
-    expect(screen.getByAltText('avatar')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('toggles password visibility', async () => {
@@ -142,8 +142,9 @@ describe('Login', () => {
     await submitLogin('alice', 'wrong');
 
     await waitFor(() => {
-      expect(screen.getAllByText('Invalid credentials').length).toBeGreaterThan(0);
+      expect(screen.getByRole('alert')).toHaveTextContent('Invalid credentials');
     });
+    expect(getUsernameField()).toHaveAttribute('aria-invalid', 'true');
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -158,7 +159,7 @@ describe('Login', () => {
     await submitLogin('alice', 'wrong');
 
     await waitFor(() => {
-      expect(screen.getAllByText('Invalid credentials').length).toBeGreaterThan(0);
+      expect(screen.getByText('Invalid credentials')).toBeInTheDocument();
     });
 
     await user.type(getUsernameField(), 'x');
@@ -175,7 +176,7 @@ describe('Login', () => {
     await submitLogin('alice', 'secret');
 
     await waitFor(() => {
-      expect(screen.getAllByText('An unknown error occurred').length).toBeGreaterThan(0);
+      expect(screen.getByText('An unknown error occurred')).toBeInTheDocument();
     });
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -187,7 +188,7 @@ describe('Login', () => {
     await submitLogin('alice', 'secret');
 
     await waitFor(() => {
-      expect(screen.getAllByText('An unknown error occurred').length).toBeGreaterThan(0);
+      expect(screen.getByText('An unknown error occurred')).toBeInTheDocument();
     });
   });
 });

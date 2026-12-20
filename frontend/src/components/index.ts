@@ -3,8 +3,7 @@
  * It exports the components for the application.
  */
 
-import { FloatingButton } from './floatingButton/FloatingButton';
-import { Navbar } from './navbar/Navbar';
+import { ItemIcon } from './itemIcon/ItemIcon';
 import { ProtectedRoute } from './protectedRoute/ProtectedRoute';
 
-export { Navbar, ProtectedRoute, FloatingButton };
+export { ProtectedRoute, ItemIcon };

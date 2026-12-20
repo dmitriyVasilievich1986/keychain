@@ -13,3 +13,6 @@ terraform/*.tfstate
 terraform/*.tfstate.*
 terraform/terraform.tfvars
 terraform/*.tfplan
+
+# Claude Code (local dev-server preview config)
+.claude/launch.json

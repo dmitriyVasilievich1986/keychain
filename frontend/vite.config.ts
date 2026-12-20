@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 import { defineConfig, loadEnv, lazyPlugins } from 'vite-plus';
@@ -178,7 +179,7 @@ export default defineConfig(({ mode }) => {
         ignoreCase: true,
       },
     },
-    plugins: lazyPlugins(() => [react()]),
+    plugins: lazyPlugins(() => [react(), tailwindcss()]),
     resolve: {
       alias: {
         '@components': resolve(__dirname, './src/components'),
